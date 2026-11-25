@@ -4,6 +4,9 @@ import Footer from './components/Footer'
 import Home from './pages/Home'
 import Menu from './pages/Menu'
 import SignIn from './pages/SignIn'
+import Book from './pages/Book'
+import Cakes from './pages/Cakes'
+import About from './pages/About'
 
 function App() {
   return (
@@ -13,6 +16,9 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/menu" element={<Menu />} />
+        <Route path="/book" element={<Book />} />
+        <Route path="/cakes" element={<Cakes />} />
+        <Route path="/about" element={<About />} />
         <Route path="/sign-in" element={<SignIn />} />
       </Routes>
 
