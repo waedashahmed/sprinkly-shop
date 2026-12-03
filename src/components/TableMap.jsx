@@ -1,6 +1,5 @@
 import { Lock, Users } from 'lucide-react'
-
-const seatsByTable = { 1: 2, 2: 6, 3: 4, 4: 4, 5: 2, 6: 6, 7: 2 }
+import { seatsByTable } from '../data/tables'
 
 const sizeBySeats = { 2: 60, 4: 78, 6: 100 }
 

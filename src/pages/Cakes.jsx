@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { API } from '../api'
+
 const flavors = [
   { name: 'Chocolate', image: '/images/chocolate-cake.jpg' },
   { name: 'Vanilla', image: '/images/vanilla-cake.jpg' },
@@ -10,14 +13,69 @@ const sizes = [
   { name: 'Medium', people: 10, price: 35 },
   { name: 'Large', people: 16, price: 45 },
 ]
+
 function Cakes() {
   const [flavor, setFlavor] = useState('Chocolate')
   const [sizeName, setSizeName] = useState('Medium')
   const [message, setMessage] = useState('')
   const [pickup, setPickup] = useState('Saturday, 24 Oct, after 4 PM')
+  const [user, setUser] = useState(undefined)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-      const size = sizes.find((s) => s.name === sizeName)
-      const currentFlavor = flavors.find((f) => f.name === flavor)
+  const size = sizes.find((s) => s.name === sizeName)
+  const currentFlavor = flavors.find((f) => f.name === flavor)
+
+  useEffect(() => {
+    let ignore = false
+    fetch(`${API}/me.php`, { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!ignore) setUser(data.user)
+      })
+      .catch(() => {
+        if (!ignore) setUser(null)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  async function handleOrder() {
+    setError('')
+    setSuccess('')
+    if (!user) {
+      setError('Please sign in to order a cake')
+      return
+    }
+    if (user.role === 'staff') {
+      setError('You are signed in as cafe staff. Please order from the dashboard.')
+      return
+    }
+    try {
+      const res = await fetch(`${API}/save-order.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          flavor,
+          size: sizeName,
+          message,
+          pickup,
+        }),
+      })
+      const data = await res.json()
+      if (data.ok) {
+        setSuccess(`Thank you! Your cake is ordered. Total: $${data.price}`)
+        setMessage('')
+      } else {
+        setError(data.error)
+      }
+    } catch {
+      setError('Cannot reach the server. Is XAMPP running?')
+    }
+  }
+
   return (
     <>
       <section className="cake-hero">
@@ -45,7 +103,6 @@ function Cakes() {
                   {f.name}
                 </button>
               ))}
-             
             </div>
 
             <h3>2. Choose a size</h3>
@@ -80,25 +137,33 @@ function Cakes() {
           </div>
 
           <div className="builder-summary">
-          <img src={currentFlavor.image} alt={`${flavor} cake`} className="summary-img" />
+            <img src={currentFlavor.image} alt={`${flavor} cake`} className="summary-img" />
             <h3>Your cake</h3>
             <p>
               {flavor}, {size.name.toLowerCase()} size, for {size.people} people.
               Ready on {pickup}.
             </p>
             {message && <p>Message: "{message}"</p>}
+            {user && user.role === 'customer' && <p>Ordering as {user.name}</p>}
             <span className="price">Total: ${size.price}</span>
-            <button
-              className="btn btn-brown order-btn"
-              onClick={() => alert(`Cake ordered: ${flavor}, ${size.name}`)}
-            >
+            {user && user.role === 'staff' && (
+              <p className="form-error">
+                You are signed in as cafe staff. Please order from the <Link to="/staff/orders">dashboard</Link>.
+              </p>
+            )}
+            {user === null && (
+              <p className="form-error">
+                Please <Link to="/sign-in">sign in</Link> to order a cake.
+              </p>
+            )}
+            {error && <p className="form-error">{error}</p>}
+            {success && <p className="form-success">{success}</p>}
+            <button className="btn btn-brown order-btn" onClick={handleOrder}>
               Order the cake
             </button>
           </div>
         </div>
       </section>
-      
-
     </>
   )
 }

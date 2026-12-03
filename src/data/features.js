@@ -3,7 +3,7 @@ export const features = [
   {
     id: 1,
     title: 'Book a table',
-    desc: 'Pick a free spot on our café map, choose your time and come hungry.',
+    desc: 'Pick a free spot on our cafe map, choose your time and come hungry.',
     button: 'Find a table',
     color: 'green',
     icon: Coffee,

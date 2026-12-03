@@ -1,16 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import TableMap from '../components/TableMap'
 import { Coffee, PartyPopper } from 'lucide-react'
 import FeatureCard from '../components/FeatureCard'
-const tables = [
-  { id: 1, booked: true },
-  { id: 2, booked: false },
-  { id: 3, booked: false },
-  { id: 4, booked: false },
-  { id: 5, booked: false },
-  { id: 6, booked: true },
-  { id: 7, booked: false },
-]
+import { API } from '../api'
+import { seatsByTable } from '../data/tables'
+
+const tableIds = [1, 2, 3, 4, 5, 6, 7]
 
 function Book() {
   const [selected, setSelected] = useState(null)
@@ -20,20 +16,102 @@ function Book() {
   const [type, setType] = useState('Regular')
   const [cakeMessage, setCakeMessage] = useState('')
   const [balloons, setBalloons] = useState(false)
+  const [user, setUser] = useState(undefined) 
+  const [bookedIds, setBookedIds] = useState([]) 
+  const [refresh, setRefresh] = useState(0)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  function handleConfirm() {
-    if (selected === null) {
-      alert('Please pick a table first')
+  useEffect(() => {
+    let ignore = false
+    fetch(`${API}/me.php`, { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!ignore) setUser(data.user)
+      })
+      .catch(() => {
+        if (!ignore) setUser(null)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let ignore = false
+    fetch(`${API}/booked-tables.php?date=${date}&time=${time}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (ignore) return
+        setBookedIds(data.booked)
+        setSelected((current) => (data.booked.includes(current) ? null : current))
+      })
+      .catch(() => {
+        if (!ignore) setBookedIds([])
+      })
+    return () => {
+      ignore = true
+    }
+  }, [date, time, refresh])
+
+  const tables = tableIds.map((id) => ({ id, booked: bookedIds.includes(id) }))
+
+  async function handleConfirm() {
+    setError('')
+    setSuccess('')
+    if (!user) {
+      setError('Please sign in to book a table')
       return
     }
-    alert(`Booked table ${selected} for ${guests} people at ${time}`)
+    if (user.role === 'staff') {
+      setError('You are signed in as cafe staff. Please book from the dashboard.')
+      return
+    }
+    if (selected === null) {
+      setError('Please pick a table first')
+      return
+    }
+    if (date === '') {
+      setError('Please choose a date')
+      return
+    }
+    if (guests > seatsByTable[selected]) {
+      setError(`Table ${selected} seats up to ${seatsByTable[selected]} guests. Please choose a bigger table.`)
+      return
+    }
+    try {
+      const res = await fetch(`${API}/save-booking.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          table_number: selected,
+          date,
+          time,
+          guests,
+          type,
+          cake_message: cakeMessage,
+          balloons,
+        }),
+      })
+      const data = await res.json()
+      if (data.ok) {
+        setSuccess(`Booked! Table ${selected}, ${date} at ${time}.`)
+        setSelected(null)
+        setRefresh((n) => n + 1)
+      } else {
+        setError(data.error)
+      }
+    } catch {
+      setError('Cannot reach the server. Is XAMPP running?')
+    }
   }
 
   return (
     <>
       <section className="book-hero">
         <h1>book a table</h1>
-        <p>Choose your spot on the café map, pick a time and we will have it ready for you.</p>
+        <p>Choose your spot on the cafe map, pick a time and we will have it ready for you.</p>
       </section>
 
       <section className="book-section">
@@ -42,13 +120,25 @@ function Book() {
 
         <div className="book-grid">
           <div className="map-card">
-            <h3>Café map</h3>
+            <h3>Cafe map</h3>
             <p className="map-hint">Tap a free table to choose it.</p>
             <TableMap tables={tables} selected={selected} onSelect={setSelected} />
           </div>
 
           <div className="booking-card">
             <h3>Your booking</h3>
+
+            {user === null && (
+              <p className="form-error">
+                Please <Link to="/sign-in">sign in</Link> to book a table.
+              </p>
+            )}
+            {user && user.role === 'customer' && <p className="booking-note">Booking as {user.name}</p>}
+            {user && user.role === 'staff' && (
+              <p className="form-error">
+                You are signed in as cafe staff. Please book from the <Link to="/staff/bookings">dashboard</Link>.
+              </p>
+            )}
 
             <label htmlFor="date">Date</label>
             <input id="date" className="field" type="date" value={date}
@@ -99,13 +189,17 @@ function Book() {
                 : 'Tap a free table on the map to choose it.'}
             </p>
 
+            {error && <p className="form-error">{error}</p>}
+            {success && <p className="form-success">{success}</p>}
+
             <button className="btn btn-brown order-btn" onClick={handleConfirm}>
               Confirm booking
             </button>
           </div>
         </div>
       </section>
-            <section className="book-info">
+
+      <section className="book-info">
         <p className="section-label">Before you come</p>
         <h2>Good to know</h2>
         <div className="feature-grid">

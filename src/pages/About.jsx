@@ -38,7 +38,7 @@ function About() {
       <section className="menu-hero">
         <h1>about us</h1>
         <p>
-          Sprinkly Shop is a small café for cakes, donuts and cold drinks. We keep
+          Sprinkly Shop is a small cafe for cakes, donuts and cold drinks. We keep
           it simple: good ingredients, fresh baking and a table waiting for you.
         </p>
       </section>
